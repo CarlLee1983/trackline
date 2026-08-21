@@ -1,0 +1,30 @@
+services:
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://trackline:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/trackline
+      NODE_ENV: ${NODE_ENV:-production}
+      DEV_AUTH_EMAIL: ${DEV_AUTH_EMAIL:-}
+      GOOGLE_WORKSPACE_DOMAIN: ${GOOGLE_WORKSPACE_DOMAIN:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      ISSUE_PREFIX: ${ISSUE_PREFIX:-TL}
+    ports: ["${API_PORT:-3000}:3000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: trackline
+      POSTGRES_USER: trackline
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes: ["${POSTGRES_DATA_DIR:-./data/postgres}:/var/lib/postgresql/data"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"] # host-only: required by host crontab pg_dump
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trackline -d trackline"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes: {}

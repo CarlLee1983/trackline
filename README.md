@@ -8,9 +8,7 @@
 
 ## 現況
 
-**規格階段。尚無產品程式碼。**
-
-規格已定稿：[`.scratch/linear-local/spec.md`](.scratch/linear-local/spec.md)，涵蓋 domain model、完整 Postgres schema、API 契約、技術棧與部署、畫面與鍵盤操作表。倉庫裡唯一能跑的東西是驗證鍵盤體感的丟棄式原型。
+v1 已有可部署的 Hono + React 實作：Postgres migration／seed、Google Workspace OAuth、REST/OpenAPI、SSE、issue workflow、stdio MCP adapter，以及鍵盤優先的 list/detail UI。需求來源仍是 [規格書](.scratch/linear-local/spec.md)。
 
 ## 技術棧（規格）
 
@@ -22,15 +20,18 @@ Issue 的建立／編輯／封存、狀態機、指派、標籤、優先級、su
 
 不做：Cycle、Project、Roadmap、Triage、Git 整合、附件上傳、多團隊、SSO、資料匯入、全文檢索。
 
-## 跑原型
+## 開發與部署
 
 ```bash
-cd .scratch/linear-local/prototype
 npm install
-npm run dev          # http://localhost:5173
+cp .env.example .env # 填入 Workspace/OAuth/DB 設定
+npm run db:migrate && npm run db:seed
+npm run dev          # http://localhost:3000
 ```
 
-全部是寫死的假資料，沒有後端，重新整理就回到初始狀態。鍵盤操作：`j`/`k` 移動、`Enter` 開啟、`x` 多選、`s`/`a`/`p`/`l` 改欄位、`⌘K` 命令面板、`?` 說明。
+容器部署：設定 `.env` 後執行 `docker compose up --build -d`。備份與還原演練見 [operations guide](docs/operations.md)。鍵盤操作：`j`/`k` 移動、`Enter` 開啟、`x` 多選、`s` 改狀態、`⌘K` 命令面板、`?` 說明。
+
+本機不需要 OAuth 憑證：以 `NODE_ENV=development` 與 `DEV_AUTH_EMAIL` 啟動，登入頁可使用「本機開發登入」。該入口在 production 結構性停用；詳見 [operations guide](docs/operations.md)。
 
 ## 專案結構
 
