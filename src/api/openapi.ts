@@ -24,7 +24,8 @@ export const openApiDocument = {
   info: {
     title: 'Trackline API',
     version: '1.0.0',
-    description: 'All responses use the { ok, data | error } envelope.',
+    description:
+      'All responses use the { ok, data | error } envelope. Clients must branch on error.code, not error.message. REST and MCP do not negotiate locale; the browser maps known error codes to its selected UI language.',
   },
   paths: Object.fromEntries(
     documentedPaths.map((path) => [

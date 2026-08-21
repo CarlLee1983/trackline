@@ -10,11 +10,19 @@ The compose file deliberately contains exactly two services: `api` and `postgres
 
 ## Local development without OAuth
 
-For a local machine only, set `NODE_ENV=development` and `DEV_AUTH_EMAIL=developer@example.test`, then use **本機開發登入** on the sign-in page. This creates or reuses a synthetic `development:<email>` user and issues the same signed browser session as OAuth, so ActorContext, audit rows, authorization, and MCP-token ownership behave normally.
+For a local machine only, set `NODE_ENV=development` and `DEV_AUTH_EMAIL=developer@example.test`, then use **本機開發登入** / **Development sign in** on the sign-in page. This creates or reuses a synthetic `development:<email>` user and issues the same signed browser session as OAuth, so ActorContext, audit rows, authorization, and MCP-token ownership behave normally.
 
 This route is structurally disabled unless both conditions are true. `NODE_ENV=production` rejects `DEV_AUTH_EMAIL` at startup, still requires `GOOGLE_WORKSPACE_DOMAIN`, and never permits the development route. Do not put `DEV_AUTH_EMAIL` in a deployed `.env`.
 
 Run the fully isolated browser suite with `npm run test:e2e`. It starts a temporary Docker Compose project on ports 3100/55432, enables only the development login, waits for service health, runs Playwright, then removes containers, volumes, and the temporary data directory.
+
+## Browser language and API messages
+
+The browser UI supports `zh-TW` and `en`. It first uses the saved `trackline.locale` value in browser `localStorage`; with no saved value it uses the browser language, selecting `zh-TW` for a Chinese preference and `en` otherwise. The language selector is available before and after sign-in, so an operator can always change it.
+
+This is a presentation-layer choice. REST and MCP do **not** negotiate `Accept-Language`, store a server-side locale, or change their response shape by locale. Clients must branch on the stable envelope error code (`STALE_WRITE`, `ISSUE_NOT_FOUND`, `VALIDATION_FAILED`, `UNAUTHORIZED`, `FORBIDDEN`, or `INTERNAL`) rather than parsing `error.message`. The browser maps these known codes to its selected language; non-standard messages are shown unchanged for diagnostics.
+
+To exercise both locales in browser automation, set `trackline.locale` before navigation, then select the other language from the `Language` / `語言` control. The repository E2E test starts in English, signs in through the development route, changes to Traditional Chinese, and checks the command palette copy.
 
 ## Backup and restore drill
 
@@ -37,7 +45,7 @@ Never restore over production without an explicit maintenance decision.
 
 ## MCP
 
-Create/revoke named scoped agent tokens in the signed-in human settings UI; the secret is shown only at creation. Start the adapter locally:
+Create/revoke named scoped agent tokens through the signed-in human REST endpoints; the secret is shown only at creation. A token-management settings UI is not part of the delivered v1 browser shell. Start the adapter locally:
 
 ```sh
 TRACKLINE_API_URL=https://trackline.internal TRACKLINE_MCP_TOKEN=tl_… npm run mcp

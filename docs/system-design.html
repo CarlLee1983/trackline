@@ -961,6 +961,9 @@ kbd {
 
       <p><code>code</code> 給機器判別，<code>message</code> 給人看且不含內部細節——stack trace 與 SQL 只進 log。分頁資訊放 <code>meta</code>，不混進 <code>data</code>。</p>
 
+      <h3>介面語言不滲入協定</h3>
+      <p>瀏覽器 shell 支援繁體中文與英文，並以本機 <code>localStorage</code> 儲存選擇；它依穩定的 <code>code</code> 顯示目前語言的已知錯誤。REST 與 MCP 不協商 <code>Accept-Language</code>，也不因 locale 改變 response shape。這讓 agent、curl 與瀏覽器共用同一個契約；資料內容（issue、comment、workflow state 名稱）則不假裝能被自動翻譯。</p>
+
       <h3>只包有不變式的部分</h3>
       <p>「所有資料存取都藏在 repository 介面後面」是常見的標準答案，但在這裡它是為對稱性付錢。實際的分層是：</p>
 
@@ -976,6 +979,8 @@ kbd {
           <p>直接用 Drizzle。多包一層只是搬運，而且會擋住 Drizzle 的型別推導——為抽象付錢卻沒買到東西。</p>
         </div>
       </div>
+
+      <p>實作上，<code>app.ts</code> 只組合相依項，route module 是 HTTP adapter；<code>IssueService</code> 擁有 relation／comment 等寫入的 scope、transaction、audit 與 SSE publication。每個 endpoint 專屬的讀取投影留在其 route module，讓 handler 可讀、又不增加只有單一呼叫點的 repository。</p>
     </section>
 
     <section id="s6">
@@ -1210,7 +1215,8 @@ MCP tool → <span class="hl">ActorContext</span> → API / IssueService → tra
 
     <footer class="footer">
       <p>本頁的每一項決策都來自 Trackline 的規格書與其十一張決策票，理由與被否決的選項一併保留在票內。<br>
-      規格：<code>.scratch/linear-local/spec.md</code> · ADR：<code>docs/adr/0001-state-timestamps-are-derived.md</code> · 原始碼：<a href="https://github.com/CarlLee1983/trackline">github.com/CarlLee1983/trackline</a></p>
+      規格：<code>.scratch/linear-local/spec.md</code> · ADR：<code>docs/adr/0001-state-timestamps-are-derived.md</code>、<code>docs/adr/0002-browser-localization-keeps-api-contract-neutral.md</code> · 原始碼：<a href="https://github.com/CarlLee1983/trackline">github.com/CarlLee1983/trackline</a></p>
+      <p>本頁記錄設計決策與取捨；目前實際交付範圍與操作方式以 README 和 operations guide 為準。</p>
       <p>色票取自 Trackline 原型自身的設計系統。</p>
     </footer>
 
