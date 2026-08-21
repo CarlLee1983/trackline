@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="以系統設計問答的形式拆解 Trackline 的九個設計決策。">
+<meta name="description" content="以系統設計問答的形式拆解 Trackline 的十個設計決策。">
 <title>Trackline 系統設計</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -79,6 +79,8 @@
 
 * { box-sizing: border-box; }
 
+html { scroll-behavior: smooth; }
+
 body {
   margin: 0;
   background: var(--canvas);
@@ -86,7 +88,43 @@ body {
   font-family: var(--f-body);
   font-size: 17.5px;
   line-height: 1.68;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+button { font: inherit; }
+
+.skip-link {
+  position: fixed;
+  left: 16px;
+  top: 12px;
+  z-index: 10;
+  padding: 8px 12px;
+  background: var(--ink);
+  color: var(--surface);
+  border-radius: 3px;
+  transform: translateY(-160%);
+  transition: transform .16s ease;
+}
+
+.skip-link:focus { transform: translateY(0); }
+
+.reading-progress {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 9;
+  width: 100%;
+  height: 3px;
+  background: color-mix(in srgb, var(--line) 72%, transparent);
+}
+
+.reading-progress > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: width .1s linear;
 }
 
 /* ---------- 版面 ---------- */
@@ -111,7 +149,7 @@ body {
 /* ---------- 報頭 ---------- */
 
 .masthead {
-  padding: 88px 0 40px;
+  padding: 88px 0 32px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 56px;
 }
@@ -173,6 +211,39 @@ h1 {
   max-width: 760px;
 }
 
+.masthead-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 18px;
+  max-width: 760px;
+}
+
+.reading-note {
+  margin: 0;
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  color: var(--ink-3);
+}
+
+.theme-toggle {
+  flex: none;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--f-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .fact {
   flex: 1 1 150px;
   padding: 15px 18px;
@@ -199,7 +270,7 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 側欄目錄 ---------- */
+/* ---------- 導覽 ---------- */
 
 .rail { display: none; }
 
@@ -253,7 +324,40 @@ h1 {
 
 .rail a:hover { color: var(--accent); }
 .rail a:hover::before { color: var(--accent); }
+.rail a[aria-current="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding-left: 8px;
+}
+.rail a[aria-current="true"]::before { color: var(--accent); }
 .rail a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.mobile-toc {
+  display: block;
+  margin: -28px 0 42px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.mobile-toc summary {
+  padding: 13px 15px;
+  color: var(--ink-2);
+  font-family: var(--f-display);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-toc ol {
+  margin: 0;
+  padding: 0 15px 13px 37px;
+  columns: 2;
+  column-gap: 28px;
+}
+
+.mobile-toc li { break-inside: avoid; margin: 0 0 7px; }
+.mobile-toc a { color: var(--ink-2); font-family: var(--f-display); font-size: 14px; }
 
 /* ---------- 章節 ---------- */
 
@@ -442,6 +546,8 @@ figure {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 3px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 figure svg { display: block; width: 100%; height: auto; }
@@ -458,6 +564,7 @@ figcaption {
 
 @media (min-width: 1040px) {
   .breakout { width: calc(100% + 150px); max-width: none; }
+  .mobile-toc { display: none; }
 }
 
 /* ---------- 決策卡 ---------- */
@@ -550,12 +657,43 @@ kbd {
 
 .footer a { color: var(--ink-2); }
 
+@media (max-width: 680px) {
+  body { font-size: 17px; line-height: 1.64; }
+  .wrap { padding: 0 18px 72px; }
+  .masthead { padding: 58px 0 28px; margin-bottom: 38px; }
+  h1 { font-size: clamp(36px, 13vw, 54px); }
+  .standfirst { font-size: 19px; }
+  .fact { flex-basis: 50%; padding: 12px 13px; }
+  .fact:nth-child(2n) { border-right: 0; }
+  .fact:nth-child(n + 3) { border-top: 1px solid var(--line-soft); }
+  .masthead-tools { align-items: flex-start; }
+  .reading-note { line-height: 1.5; }
+  .sec-head { gap: 10px; padding-bottom: 10px; }
+  section { margin-bottom: 56px; scroll-margin-top: 16px; }
+  .lede { font-size: 18px; margin-bottom: 21px; }
+  h3 { margin-top: 32px; }
+  .probe { margin: 24px 0; padding: 17px; }
+  .cards { grid-template-columns: 1fr; gap: 10px; }
+  figure { width: 100%; margin: 26px 0; padding: 14px; overflow-x: auto; }
+  figure svg { min-width: 620px; }
+  .tbl-wrap { margin: 22px 0; }
+  td, th { padding: 11px 13px; }
+  pre { max-width: 100%; margin: 20px 0; padding: 15px; font-size: 12px; }
+  .mobile-toc ol { columns: 1; }
+}
+
+@media (min-width: 1040px) {
+  .rail { display: block; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#content">跳至正文</a>
+<div class="reading-progress" aria-hidden="true"><span></span></div>
 <div class="wrap">
 
   <header class="masthead">
@@ -569,7 +707,27 @@ kbd {
       <div class="fact"><dt>目標互動延遲</dt><dd>&lt; 16 ms</dd></div>
       <div class="fact"><dt>部署</dt><dd>2 容器</dd></div>
     </dl>
+    <div class="masthead-tools">
+      <p class="reading-note">10 個設計決策 · 約 14 分鐘閱讀</p>
+      <button class="theme-toggle" type="button" aria-pressed="false">切換至亮色</button>
+    </div>
   </header>
+
+  <details class="mobile-toc">
+    <summary>章節導覽 · 10 個決策</summary>
+    <ol>
+      <li><a href="#s1">釐清題目</a></li>
+      <li><a href="#s2">規模估算</a></li>
+      <li><a href="#s3">資料模型</a></li>
+      <li><a href="#s4">狀態機與不變式</a></li>
+      <li><a href="#s5">API 契約</a></li>
+      <li><a href="#s6">即時更新</a></li>
+      <li><a href="#s7">排序與分頁</a></li>
+      <li><a href="#s8">部署與運維</a></li>
+      <li><a href="#s9">取捨與斷點</a></li>
+      <li><a href="#s10">MCP agent 介面</a></li>
+    </ol>
+  </details>
 
   <nav class="rail" aria-label="章節目錄">
     <div class="rail-inner">
@@ -584,11 +742,12 @@ kbd {
         <li><a href="#s7">排序與分頁</a></li>
         <li><a href="#s8">部署與運維</a></li>
         <li><a href="#s9">取捨與斷點</a></li>
+        <li><a href="#s10">MCP agent 介面</a></li>
       </ol>
     </div>
   </nav>
 
-  <main class="col">
+  <main class="col" id="content" tabindex="-1">
 
     <section id="s1">
       <div class="sec-head"><span class="sec-num">01</span><h2>釐清題目</h2></div>
@@ -990,13 +1149,119 @@ kbd {
       </div>
     </section>
 
+    <section id="s10">
+      <div class="sec-head"><span class="sec-num">10</span><h2>MCP agent 介面</h2></div>
+      <p class="lede">讓 agent 操作 issue，不等於再寫一套後端。正確的做法是把 agent 放進既有的授權、交易與稽核路徑。</p>
+
+      <h3>一個本機 adapter，不是第三個服務</h3>
+      <p>v1 建置 <code>trackline-mcp</code>，使用 MCP 的 <strong>stdio</strong> transport。它由使用者本機的 agent 啟動，透過 <code>TRACKLINE_API_URL</code> 與 <code>TRACKLINE_MCP_TOKEN</code> 呼叫現有的 Hono API。MCP 程序的 stdout 只能輸出 JSON-RPC，log 一律走 stderr。</p>
+
+      <div class="cards">
+        <div class="card">
+          <span class="verdict yes">保留</span>
+          <h4>兩個 compose 容器</h4>
+          <p>MCP 是本機 client adapter，不進 compose；部署仍只有 <code>api</code> 與 <code>postgres</code>。</p>
+        </div>
+        <div class="card">
+          <span class="verdict yes">唯一寫入路徑</span>
+          <h4>既有 service 承擔規則</h4>
+          <p>tool 不碰 Drizzle。狀態轉移仍只能走 <code>IssueService.transitionState()</code> 的同一筆交易。</p>
+        </div>
+        <div class="card">
+          <span class="verdict no">延後</span>
+          <h4>遠端 Streamable HTTP</h4>
+          <p>它需要 OAuth protected-resource metadata、audience 驗證與 Origin 防護；本機 agent 不值得先付這筆成本。</p>
+        </div>
+      </div>
+
+      <h3>工具是工作語義，不是一對一 REST 包裝</h3>
+      <p>MCP module 的介面要小而深：agent 只需知道完成工作的操作，不需要知道 route、資料表或 span 的存在。每個輸入／輸出沿用既有 Zod schema，<code>STALE_WRITE</code>、<code>FORBIDDEN</code> 與 <code>VALIDATION_FAILED</code> 保留為可判讀的錯誤。</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>工具</th><th>Scope</th><th>邊界</th></tr></thead>
+          <tbody>
+            <tr><td><code>search_issues</code>、<code>get_issue</code>、<code>get_workflow</code></td><td><code>issues:read</code></td><td>唯讀；不提供 SQL 或任意資料查詢</td></tr>
+            <tr><td><code>create_issue</code>、<code>update_issue</code></td><td><code>issues:write</code></td><td>更新必帶 <code>updatedAt</code>，保留樂觀鎖</td></tr>
+            <tr><td><code>transition_issue</code></td><td><code>issues:write</code></td><td>只收 <code>stateId</code> 與 <code>updatedAt</code>；不接受衍生時間戳或 span</td></tr>
+            <tr><td><code>add_comment</code></td><td><code>comments:write</code></td><td>以 token 擁有者為 author，另記錄 agent attribution</td></tr>
+            <tr><td><code>archive_issue</code>／<code>unarchive_issue</code></td><td><code>issues:write</code></td><td>只有軟刪除；封存標示 destructive 且必帶 <code>confirm: true</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>所有寫入回到同一個 seam</h3>
+      <pre><code><span class="c">-- 不管呼叫者是瀏覽器還是 agent，規則只實作一次</span>
+MCP tool → <span class="hl">ActorContext</span> → API / IssueService → transaction
+                 │                         ├─ issues
+                 │                         ├─ issue_state_spans
+                 └─ user + scope           └─ issue_history + actor_context</code></pre>
+
+      <p>token 解出 <code>userId</code>、scope、<code>kind: 'agent'</code> 與 <code>tokenId</code>，再傳入既有 service。每筆 comment 與 history 除了原本的使用者歸屬，也記下 agent context（token 與 client 名稱）。activity feed 因此能同時回答：誰負責，以及是否由 agent 代為執行。</p>
+
+      <div class="probe">
+        <p class="probe-q">為什麼不現在就開一條 <code>/mcp</code> HTTP endpoint？</p>
+        <p>因為那不是把 stdio 換成 HTTP 而已。依 MCP 的 HTTP 授權規格，server 要作為 OAuth protected resource，處理 metadata discovery、token audience 驗證與 Origin 防護；把本機 token 直接放到公開 HTTP 上是把最危險的捷徑當設計。等真的有遠端 client 需求時，再以獨立 ADR 評估。</p>
+      </div>
+
+      <h3>憑證可撤銷，權限可縮小</h3>
+      <p>每一枚 agent token 綁定一位既有使用者，可命名、設到期日與撤銷；原文只在建立時顯示一次，資料庫只存 prefix 與雜湊。<code>tools/list</code> 依 scope 篩選，token 管理不透過 MCP 暴露。這讓 agent 有足夠的操作能力，但不會變成一把無法追蹤、無法收回的萬用鑰匙。</p>
+    </section>
+
     <footer class="footer">
-      <p>本頁的每一項決策都來自 Trackline 的規格書與其十張決策票，理由與被否決的選項一併保留在票內。<br>
+      <p>本頁的每一項決策都來自 Trackline 的規格書與其十一張決策票，理由與被否決的選項一併保留在票內。<br>
       規格：<code>.scratch/linear-local/spec.md</code> · ADR：<code>docs/adr/0001-state-timestamps-are-derived.md</code> · 原始碼：<a href="https://github.com/CarlLee1983/trackline">github.com/CarlLee1983/trackline</a></p>
       <p>色票取自 Trackline 原型自身的設計系統。</p>
     </footer>
 
   </main>
 </div>
+<script>
+  (() => {
+    const root = document.documentElement;
+    const toggle = document.querySelector('.theme-toggle');
+    const progress = document.querySelector('.reading-progress > span');
+    const railLinks = [...document.querySelectorAll('.rail a')];
+    const sections = [...document.querySelectorAll('main section')];
+    const savedTheme = localStorage.getItem('trackline-docs-theme');
+
+    const setTheme = (theme) => {
+      root.dataset.theme = theme;
+      const isDark = theme === 'dark';
+      toggle.setAttribute('aria-pressed', String(isDark));
+      toggle.textContent = isDark ? '切換至亮色' : '切換至深色';
+    };
+
+    if (savedTheme) setTheme(savedTheme);
+
+    toggle.addEventListener('click', () => {
+      const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      setTheme(nextTheme);
+      localStorage.setItem('trackline-docs-theme', nextTheme);
+    });
+
+    const updateProgress = () => {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      progress.style.width = `${max > 0 ? (scrollY / max) * 100 : 0}%`;
+    };
+    addEventListener('scroll', updateProgress, { passive: true });
+    addEventListener('resize', updateProgress);
+    updateProgress();
+
+    const setCurrent = (id) => railLinks.forEach((link) => {
+      link.toggleAttribute('aria-current', link.hash === `#${id}`);
+    });
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible[0]) setCurrent(visible[0].target.id);
+    }, { rootMargin: '-18% 0px -68% 0px', threshold: 0 });
+    sections.forEach((section) => observer.observe(section));
+
+    document.querySelectorAll('.mobile-toc a').forEach((link) => {
+      link.addEventListener('click', () => link.closest('details').removeAttribute('open'));
+    });
+  })();
+</script>
 </body>
 </html>

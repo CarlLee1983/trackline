@@ -3,7 +3,7 @@
 公司內部團隊版 issue tracker。自架、資料落地、鍵盤優先。
 
 - **版本**：v1 規格，2026-08-21 定稿
-- **來源**：wayfinder map `.scratch/linear-local/map.md`，十張決策票全數結案
+- **來源**：wayfinder map `.scratch/linear-local/map.md`，十一張決策票全數結案
 - **下一步**：交給 `/to-spec` 或直接 `/to-tickets` 切實作票
 
 ---
@@ -18,7 +18,7 @@
 
 ### v1 範圍
 
-Issue 的建立／編輯／封存、狀態機、指派、標籤、優先級、sub-issue 與 blocking 關係、留言、activity feed、清單視圖與看板視圖、⌘K 命令面板與完整鍵盤操作、Google OAuth 登入、以 `ILIKE` 實作的標題搜尋。
+Issue 的建立／編輯／封存、狀態機、指派、標籤、優先級、sub-issue 與 blocking 關係、留言、activity feed、清單視圖與看板視圖、⌘K 命令面板與完整鍵盤操作、Google OAuth 登入、以 `ILIKE` 實作的標題搜尋，以及供本機 AI agent 操作的 MCP stdio 介面。
 
 ### 明確不做
 
@@ -40,6 +40,7 @@ Cycle、Project、Roadmap、Triage、Git 整合、附件上傳、自訂 workflow
 | 認證 | better-auth，Google OAuth provider |
 | 驗證 | Zod，於 API 邊界 |
 | API 契約 | REST + `@hono/zod-openapi` |
+| Agent 介面 | MCP stdio adapter + `@modelcontextprotocol/sdk` |
 
 **為何不是 Next.js**：SSE 與全面樂觀更新要求對資料層完整掌控，而 Server Actions 與其 cache 語義會與 TanStack Query 的樂觀更新打架。分離後後端是普通長跑 Node 程序，SSE 是十行的事。
 
@@ -58,6 +59,14 @@ VM 規格下限：2 核 / 4 GB / 40 GB。排除純 serverless 短連線形態（
 ### 認證的硬性要求
 
 登入必須限制在特定 Google Workspace 網域，網域從環境變數讀取，**缺少時啟動即失敗**。否則任何 Google 帳號都能進內網工具。不儲存密碼。
+
+### MCP：本機 agent 介面
+
+MCP 是 `api` 的**外部 adapter**，不是第二條資料寫入路徑。v1 只支援 **stdio**：agent 在使用者自己的機器上啟動 `trackline-mcp`，以 `TRACKLINE_API_URL` 和 `TRACKLINE_MCP_TOKEN` 連到既有 API。MCP 程序的 stdout 只輸出 MCP JSON-RPC，所有 log 一律走 stderr。
+
+不新增 compose 容器，不開放 `/mcp` 網路端點。這保留兩容器部署，並避開 Streamable HTTP 必須處理的 OAuth protected-resource metadata、token audience 驗證與 Origin 防護。日後若要支援遠端 MCP，必須依 MCP OAuth 2.1 規範另立 ADR；不得把 v1 token 直接當成 HTTP bearer token 對外暴露。
+
+每一枚 agent token 屬於一位既有使用者、可命名、可撤銷並有最小 scope。原文只在建立時顯示一次；資料庫只存 prefix 與雜湊。scope 初始只有 `issues:read`、`issues:write`、`comments:write`。MCP 呼叫在 API 邊界轉成 `ActorContext`，和瀏覽器 session 一樣進入既有 service；服務層不接受「MCP 特例」。
 
 ---
 
@@ -180,12 +189,31 @@ create table comments (
   id          uuid primary key default gen_random_uuid(),
   issue_id    uuid not null references issues(id) on delete cascade,
   author_id   uuid not null references users(id),
+  actor_context jsonb not null default '{"kind":"user"}'::jsonb,
   body        text not null,
   archived_at timestamptz,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
 create index on comments (issue_id, created_at);
+
+-- 本機 agent token：原文只顯示一次，資料庫不保存可重用 secret
+create table agent_tokens (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references users(id),
+  name        text not null check (length(name) between 1 and 80),
+  token_prefix text not null unique,
+  token_hash  text not null,
+  scopes      text[] not null check (
+    cardinality(scopes) > 0
+    and scopes <@ array['issues:read', 'issues:write', 'comments:write']::text[]
+  ),
+  expires_at  timestamptz,
+  last_used_at timestamptz,
+  revoked_at  timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index on agent_tokens (user_id) where revoked_at is null;
 
 -- 狀態停留區間。ended_at 為 null 表示目前所在狀態
 create table issue_state_spans (
@@ -210,6 +238,7 @@ create table issue_history (
   id         uuid primary key default gen_random_uuid(),
   issue_id   uuid not null references issues(id) on delete cascade,
   actor_id   uuid not null references users(id),
+  actor_context jsonb not null default '{"kind":"user"}'::jsonb,
   event      history_event not null,
   from_value jsonb,
   to_value   jsonb,
@@ -276,6 +305,23 @@ GET    /api/events                   （SSE）
 ### 資料存取分層
 
 只包**有不變式的部分**：`IssueService.transitionState()` 等封裝上述四條不變式，呼叫端不得直接對 `issues.state_id`、`issue_state_spans` 或衍生時間戳下 Drizzle 寫入。單純讀取查詢直接用 Drizzle——為對稱性而包是為抽象付錢卻沒買到東西。
+
+### MCP agent 契約
+
+MCP module 的 interface 刻意很小：它把 agent 的請求轉為既有 REST / service operation，不自行組 SQL、不重做授權，也不把 REST route 一對一映射成工具。每次呼叫都由 token 解出 `ActorContext`（`userId`、scope、`kind: 'agent'`、`tokenId`），傳進既有 service；每筆 comment 與 history 都寫入 `actor_context`，例如 `{ "kind": "agent", "tokenId": "…", "clientName": "Codex" }`。因此 activity feed 能同時回答「誰負責」與「是否由 agent 代為執行」。
+
+| MCP tool | scope | 行為與限制 |
+|---|---|---|
+| `search_issues`、`get_issue`、`get_workflow` | `issues:read` | 回傳 agent 執行工作所需的 issue、狀態與游標資訊；不提供資料庫查詢能力。 |
+| `create_issue` | `issues:write` | 走既有建立 service，建立 history。 |
+| `update_issue` | `issues:write` | 僅可改標題、描述、優先級、指派人、截止日、父票與排序；必帶 `updatedAt`，保留 `STALE_WRITE`。 |
+| `transition_issue` | `issues:write` | 只接受目標 `stateId` 與 `updatedAt`，必須呼叫 `IssueService.transitionState()`；衍生時間戳與 span 不可由 tool 輸入。 |
+| `add_comment` | `comments:write` | 以 token 所屬使用者為 author，另寫 agent context。 |
+| `archive_issue` / `unarchive_issue` | `issues:write` | 軟刪除而非硬刪除；工具描述標示為 destructive，輸入必帶 `confirm: true`。 |
+
+工具輸入與回應沿用同一組 Zod schema／錯誤碼；`STALE_WRITE`、`FORBIDDEN`、`VALIDATION_FAILED` 不被轉成文字後吞掉。`tools/list` 只列出該 token scope 可用的工具，避免 client 以為自己有未被授權的操作。
+
+MCP resources 只提供唯讀的 `trackline://workflow`（狀態與 label 快照）；不提供 prompts，也不實作任意 URI 讀檔。agent token 的建立、列出與撤銷只存在人類 UI，不透過 MCP 工具暴露。
 
 ---
 
@@ -381,5 +427,6 @@ GET    /api/events                   （SSE）
 | UI 風格與抄襲界線 | `issues/07-visual-style-boundary.md` |
 | 鍵盤原型 | `issues/08-keyboard-first-prototype.md` |
 | API 與資料存取 | `issues/09-api-and-data-access.md` |
+| MCP agent 介面 | `issues/11-mcp-agent-interface.md` |
 
 ADR：`docs/adr/0001-state-timestamps-are-derived.md`

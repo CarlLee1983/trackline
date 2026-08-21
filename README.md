@@ -1,6 +1,6 @@
 # Trackline
 
-自架的公司團隊版 issue tracker。鍵盤優先、資料落在自己的機器上、依團隊流程客製。
+自架的公司團隊版 issue tracker。鍵盤優先、資料落在自己的機器上、依團隊流程客製；也提供受控的 MCP 介面，讓本機 AI agent 能在既有權限與稽核下操作 issue。
 
 10 人以內單一團隊使用。功能參考 Linear，但不使用其任何資產——資訊架構與互動模式照抄，視覺語彙自己來（見 [規格書第 8 節](.scratch/linear-local/spec.md)）。
 
@@ -18,7 +18,7 @@ Vite + React + TypeScript + TanStack Query + Tailwind CSS / Hono / Postgres 17 /
 
 ## v1 範圍
 
-Issue 的建立／編輯／封存、狀態機、指派、標籤、優先級、sub-issue 與 blocking 關係、留言、activity feed、清單與看板視圖、⌘K 命令面板與完整鍵盤操作、Google OAuth 登入。
+Issue 的建立／編輯／封存、狀態機、指派、標籤、優先級、sub-issue 與 blocking 關係、留言、activity feed、清單與看板視圖、⌘K 命令面板與完整鍵盤操作、Google OAuth 登入，以及供本機 AI agent 操作的 MCP stdio 介面。
 
 不做：Cycle、Project、Roadmap、Triage、Git 整合、附件上傳、多團隊、SSO、資料匯入、全文檢索。
 
@@ -39,7 +39,7 @@ docs/adr/                        架構決策記錄
 .scratch/linear-local/
   map.md                         wayfinder map（已關閉）
   spec.md                        規格書 ← 主要產物
-  issues/                        十張決策票，每張含問題與答案
+  issues/                        十一張決策票，每張含問題與答案
   research/                      三份調研：Linear 資料模型／現成方案／法律界線
   prototype/                     鍵盤體感原型（丟棄式）
 ```
