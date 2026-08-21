@@ -1,1 +1,1 @@
-export default [{ ignores: ['dist/**', 'node_modules/**', '.scratch/**'] }];
+export default [{ ignores: ['dist/**', 'node_modules/**', '.scratch/**'] }]
