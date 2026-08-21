@@ -47,6 +47,25 @@ aside small {
   color: #71817a;
   line-height: 1.7;
 }
+.language-picker {
+  display: grid;
+  gap: 6px;
+  margin-top: 20px;
+  color: #8ba196;
+  font-size: 12px;
+}
+.language-picker select {
+  width: 100%;
+  padding: 7px 8px;
+  background: #1c2a23;
+  color: #fff;
+  border: 1px solid #405548;
+  border-radius: 5px;
+  font: inherit;
+}
+.center .language-picker {
+  margin-top: 14px;
+}
 section {
   padding: 22px;
   min-width: 0;
