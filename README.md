@@ -16,7 +16,7 @@ v1 已有可部署的 Hono + React 實作：Postgres migration／seed、Google W
 
 ## 技術棧
 
-Vite + React 19 + TypeScript + TanStack Query / Hono + `@hono/zod-openapi` / Postgres 17 + Drizzle ORM / Google OAuth + signed cookie session（`jose`）。docker compose 僅有 `api` 與 `postgres`；備份由 host crontab 跑 `pg_dump`。
+Vite + React 19 + TypeScript + TanStack Query / Hono + `@hono/zod-openapi` / Postgres 17 + Drizzle ORM / Google OAuth + signed cookie session（`jose`）。Docker Compose 以 `api`、`postgres` 與 production profile 的 Caddy 組成；備份由 host crontab 跑 `pg_dump`。
 
 ## v1 範圍
 
@@ -33,7 +33,7 @@ npm run db:migrate && npm run db:seed
 npm run dev          # http://localhost:3000
 ```
 
-容器部署：設定 `.env` 後執行 `docker compose up --build -d`。備份與還原演練見 [operations guide](docs/operations.md)。鍵盤操作：`j`/`k` 移動、`Enter` 開啟、`x` 多選、`s` 改狀態、`⌘K` 命令面板、`?` 說明。
+最簡單的公開部署：把 DNS 指到一台已安裝 Docker Compose 的 Linux 主機，複製 `.env.production.example` 為 `.env`、填入值後執行 `docker compose --profile production up --build -d --wait`。Caddy 會自動取得並續期 TLS 憑證；詳細前置條件與更新方式見 [operations guide](docs/operations.md)。鍵盤操作：`j`/`k` 移動、`Enter` 開啟、`x` 多選、`s` 改狀態、`⌘K` 命令面板、`?` 說明。
 
 本機不需要 OAuth 憑證：以 `NODE_ENV=development` 與 `DEV_AUTH_EMAIL` 啟動，登入頁可使用「本機開發登入」或「Development sign in」。該入口在 production 結構性停用；詳見 [operations guide](docs/operations.md)。
 

@@ -13,6 +13,12 @@ import {
   type AppRouter,
 } from '../http.js'
 
+const googleCallbackUrl = (publicUrl: string | undefined, requestUrl: string) =>
+  new URL(
+    '/api/auth/google/callback',
+    publicUrl ?? new URL(requestUrl).origin,
+  ).toString()
+
 export function registerAuthRoutes(
   app: AppRouter,
   { db, config }: AppDependencies,
@@ -30,7 +36,7 @@ export function registerAuthRoutes(
     url.searchParams.set('client_id', process.env.GOOGLE_CLIENT_ID)
     url.searchParams.set(
       'redirect_uri',
-      `${new URL(context.req.url).origin}/api/auth/google/callback`,
+      googleCallbackUrl(config.PUBLIC_URL, context.req.url),
     )
     url.searchParams.set('response_type', 'code')
     url.searchParams.set('scope', 'openid email profile')
@@ -61,7 +67,7 @@ export function registerAuthRoutes(
         code,
         client_id: process.env.GOOGLE_CLIENT_ID!,
         client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-        redirect_uri: `${new URL(context.req.url).origin}/api/auth/google/callback`,
+        redirect_uri: googleCallbackUrl(config.PUBLIC_URL, context.req.url),
         grant_type: 'authorization_code',
       }),
     })

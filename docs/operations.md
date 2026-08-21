@@ -2,11 +2,16 @@
 
 ## First deployment
 
-1. Copy `.env.example` to `.env`, set a 32+ character `AUTH_SECRET`, the Google OAuth client credentials, the required Workspace domain, and `POSTGRES_PASSWORD`.
-2. Run `docker compose up --build -d`. The API container applies the idempotent v1 migration and workflow seed before accepting traffic.
-3. Configure the Google OAuth redirect URI as `https://your-host/api/auth/google/callback`. The callback verifies Google ID-token issuer/audience, `email_verified`, and the `hd` Workspace claim. Startup rejects a missing Workspace-domain setting.
+The supported minimal production shape is one Docker-capable Linux host, a public DNS record, and ports 80/443 reachable from the internet. Caddy obtains and renews the TLS certificate automatically; no separate web server, certificate job, or database host is required.
 
-The compose file deliberately contains exactly two services: `api` and `postgres`. MCP is a local stdio client, never an HTTP endpoint or container.
+1. Point `trackline.example.com` (or your chosen hostname) at the host, then open inbound TCP 80 and 443. Install Docker Engine with the Compose plugin.
+2. Copy `.env.production.example` to `.env`. Set `APP_DOMAIN`, the matching `PUBLIC_URL` (for example `https://trackline.example.com`), a unique 32+ character `AUTH_SECRET`, a strong `POSTGRES_PASSWORD`, Google OAuth client credentials, and the required Workspace domain. Keep `NODE_ENV=production` and do not set `DEV_AUTH_EMAIL`.
+3. Run `docker compose --profile production up --build -d --wait`. The API container applies the idempotent v1 migration and workflow seed before it becomes healthy. Caddy is the only public service; API and Postgres are bound to loopback/internal Docker networking.
+4. Configure the Google OAuth redirect URI as `https://trackline.example.com/api/auth/google/callback`, exactly matching `PUBLIC_URL`. The callback verifies Google ID-token issuer/audience, `email_verified`, and the `hd` Workspace claim. Startup rejects a missing Workspace domain or public URL.
+
+For an update after pulling a new revision, run the same command. Inspect `docker compose ps` and `docker compose logs --tail=100 api caddy` if it does not become healthy. Do not run `docker compose down -v`: it deletes the named Caddy certificate storage; the Postgres data is stored under `POSTGRES_DATA_DIR`.
+
+MCP is a local stdio client, never an HTTP endpoint or container.
 
 ## Local development without OAuth
 

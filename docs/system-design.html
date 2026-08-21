@@ -551,6 +551,7 @@ figure {
 }
 
 figure svg { display: block; width: 100%; height: auto; }
+figure img { display: block; width: 100%; height: auto; }
 
 figcaption {
   font-family: var(--f-mono);
@@ -705,7 +706,7 @@ kbd {
       <div class="fact"><dt>寫入量級</dt><dd>~300 次／日</dd></div>
       <div class="fact"><dt>資料量級</dt><dd>10⁴ issue／年</dd></div>
       <div class="fact"><dt>目標互動延遲</dt><dd>&lt; 16 ms</dd></div>
-      <div class="fact"><dt>部署</dt><dd>2 容器</dd></div>
+      <div class="fact"><dt>部署</dt><dd>3 容器</dd></div>
     </dl>
     <div class="masthead-tools">
       <p class="reading-note">10 個設計決策 · 約 14 分鐘閱讀</p>
@@ -1100,8 +1101,13 @@ kbd {
       <div class="sec-head"><span class="sec-num">08</span><h2>部署與運維</h2></div>
       <p class="lede">自架的真正成本不在架起來，在三個月後它悄悄壞掉的那天。</p>
 
-      <h3>兩個容器</h3>
-      <p><code>api</code>（Hono，兼服務前端靜態檔）與 <code>postgres</code>（資料卷掛 host）。不加 nginx、不加 Redis、不加佇列。每一個服務都是一個要更新、要監控、要在半夜壞掉的東西。</p>
+      <figure class="breakout">
+        <img src="assets/deployment-architecture.png" alt="部署示意圖：瀏覽器經 DNS 與 HTTPS 連至 Linux 主機上的 Caddy，再轉送到 Trackline 與 PostgreSQL；Google Workspace OAuth 與 Trackline 連線，PostgreSQL 由 pg_dump 備份。">
+        <figcaption>Caddy 是唯一對外的入口，負責 HTTPS；Trackline 與 PostgreSQL 僅在主機的內部網路通訊。備份由 host 上的排程執行，不依附在應用程式容器裡。</figcaption>
+      </figure>
+
+      <h3>三個容器</h3>
+      <p><code>caddy</code>（HTTPS 與反向代理）、<code>api</code>（Hono，兼服務前端靜態檔）與 <code>postgres</code>（資料卷掛 host）。不加 Redis、不加佇列。每一個服務都是一個要更新、要監控、要在半夜壞掉的東西。</p>
 
       <h3>備份跑在 compose 外面</h3>
       <p>這是唯一一個刻意<strong>不</strong>放進 compose 的元件。備份用 host crontab 跑 <code>pg_dump</code>，因為備份必須在 app 掛掉的時候照跑——把它綁進同一個 compose 反而降低可靠度。dump 落 host 磁碟，保留三十天。</p>

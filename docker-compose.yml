@@ -5,15 +5,23 @@ services:
       DATABASE_URL: postgres://trackline:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/trackline
       NODE_ENV: ${NODE_ENV:-production}
       DEV_AUTH_EMAIL: ${DEV_AUTH_EMAIL:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
       GOOGLE_WORKSPACE_DOMAIN: ${GOOGLE_WORKSPACE_DOMAIN:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
       ISSUE_PREFIX: ${ISSUE_PREFIX:-TL}
-    ports: ["${API_PORT:-3000}:3000"]
+    expose: ["3000"]
+    ports: ["${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-3000}:3000"]
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
   postgres:
     image: postgres:17-alpine
     environment:
@@ -27,4 +35,21 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
-volumes: {}
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["production"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-}
+    command:
+      ["sh", "-ec", "test -n \"$$APP_DOMAIN\" || { echo 'APP_DOMAIN is required'; exit 1; }; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  caddy_data: {}
+  caddy_config: {}

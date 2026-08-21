@@ -5,6 +5,7 @@ describe('startup config', () => {
     DATABASE_URL: 'postgres://user:pass@localhost:5432/db',
     NODE_ENV: 'production',
     GOOGLE_WORKSPACE_DOMAIN: 'example.com',
+    PUBLIC_URL: 'https://trackline.example.com',
     AUTH_SECRET: 'a-very-long-secret-that-is-at-least-32',
     ISSUE_PREFIX: 'TL',
     PORT: '3000',
@@ -13,6 +14,14 @@ describe('startup config', () => {
     const { GOOGLE_WORKSPACE_DOMAIN, ...missing } = env
     expect(() => getConfig(missing)).toThrow()
   })
+  it('rejects an absent public URL before production startup', () => {
+    const { PUBLIC_URL, ...missing } = env
+    expect(() => getConfig(missing)).toThrow()
+  })
+  it('requires HTTPS for the production public URL', () =>
+    expect(() =>
+      getConfig({ ...env, PUBLIC_URL: 'http://trackline.test' }),
+    ).toThrow())
   it('allows no-OAuth local development only with an explicit developer email', () =>
     expect(
       getConfig({

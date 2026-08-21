@@ -9,6 +9,7 @@ const configSchema = z
       .default('development'),
     GOOGLE_WORKSPACE_DOMAIN: optionalEnv(z.string().min(1)),
     DEV_AUTH_EMAIL: optionalEnv(z.string().email()),
+    PUBLIC_URL: optionalEnv(z.string().url()),
     AUTH_SECRET: z.string().min(32),
     ISSUE_PREFIX: z
       .string()
@@ -22,6 +23,15 @@ const configSchema = z
         code: 'custom',
         path: ['GOOGLE_WORKSPACE_DOMAIN'],
         message: 'production 必須設定 Google Workspace 網域',
+      })
+    if (
+      value.NODE_ENV === 'production' &&
+      (!value.PUBLIC_URL || !value.PUBLIC_URL.startsWith('https://'))
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUBLIC_URL'],
+        message: 'production 必須設定公開 HTTPS URL',
       })
     if (value.DEV_AUTH_EMAIL && value.NODE_ENV !== 'development')
       ctx.addIssue({
