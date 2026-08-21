@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+
+/*
+  Trackline 色票 — 票 07：深色底，視覺語彙自己來。
+  刻意避開 Linear 的紫藍主色系；主色走青銅／teal，狀態色各自分開色相。
+*/
+@theme {
+  --font-sans: 'Inter', -apple-system, system-ui, sans-serif;
+
+  --color-canvas: #0c0e10;
+  --color-surface: #131619;
+  --color-raised: #1a1e22;
+  --color-hover: #1f242a;
+  --color-line: #262c33;
+  --color-line-soft: #1d2227;
+
+  --color-ink: #e6e9ec;
+  --color-ink-2: #a8b1ba;
+  --color-ink-3: #838c95;
+
+  --color-accent: #35b5a8;
+  --color-accent-dim: #1e5f59;
+
+  --color-state-backlog: #626b74;
+  --color-state-unstarted: #98a1aa;
+  --color-state-started: #e0a53c;
+  --color-state-completed: #56b273;
+  --color-state-canceled: #6b7078;
+
+  --color-prio-urgent: #e0603c;
+  --color-prio-high: #e0a53c;
+  --color-prio-medium: #98a1aa;
+  --color-prio-low: #626b74;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 999px;
+  border: 3px solid var(--color-canvas);
+}
+
+@keyframes tl-settle {
+  0% {
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+  100% {
+    box-shadow: 0 0 0 1px transparent;
+  }
+}
+.tl-settle {
+  animation: tl-settle 420ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-settle {
+    animation: none;
+  }
+}
