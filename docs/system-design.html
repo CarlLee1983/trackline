@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="以系統設計問答的形式拆解 Trackline 的九個設計決策。">
+<title>Trackline 系統設計</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=JetBrains+Mono:wght@400;500;700&display=swap">
+
+<style>
+:root {
+  /* Trackline 色票（.scratch/linear-local/prototype/src/index.css）的亮色對映 */
+  --canvas: #f6f8f8;
+  --surface: #ffffff;
+  --raised: #eef2f2;
+  --line: #d3dcdc;
+  --line-soft: #e4eaea;
+  --ink: #131a1c;
+  --ink-2: #4c585c;
+  --ink-3: #74807f;
+  --accent: #0f7268;
+  --accent-soft: #d3ebe7;
+  --s-backlog: #6b7880;
+  --s-unstarted: #8f9aa2;
+  --s-started: #a8701a;
+  --s-completed: #2f7a4a;
+  --s-canceled: #7b8188;
+  --urgent: #bf4527;
+  --shadow: 0 1px 2px rgba(19, 26, 28, .06), 0 8px 24px -12px rgba(19, 26, 28, .14);
+
+  --f-display: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --f-body: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0c0e10;
+    --surface: #131619;
+    --raised: #1a1e22;
+    --line: #262c33;
+    --line-soft: #1d2227;
+    --ink: #e6e9ec;
+    --ink-2: #a8b1ba;
+    --ink-3: #838c95;
+    --accent: #35b5a8;
+    --accent-soft: #17383a;
+    --s-backlog: #626b74;
+    --s-unstarted: #98a1aa;
+    --s-started: #e0a53c;
+    --s-completed: #56b273;
+    --s-canceled: #6b7078;
+    --urgent: #e0603c;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -16px rgba(0, 0, 0, .7);
+  }
+}
+
+:root[data-theme="dark"] {
+  --canvas: #0c0e10;
+  --surface: #131619;
+  --raised: #1a1e22;
+  --line: #262c33;
+  --line-soft: #1d2227;
+  --ink: #e6e9ec;
+  --ink-2: #a8b1ba;
+  --ink-3: #838c95;
+  --accent: #35b5a8;
+  --accent-soft: #17383a;
+  --s-backlog: #626b74;
+  --s-unstarted: #98a1aa;
+  --s-started: #e0a53c;
+  --s-completed: #56b273;
+  --s-canceled: #6b7078;
+  --urgent: #e0603c;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 12px 32px -16px rgba(0, 0, 0, .7);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 17.5px;
+  line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 版面 ---------- */
+
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 28px 120px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0 56px;
+}
+
+@media (min-width: 1040px) {
+  .wrap { grid-template-columns: 214px minmax(0, 1fr); }
+  .masthead { grid-column: 1 / -1; }
+  .rail { display: block; }
+}
+
+.col { min-width: 0; max-width: 72ch; }
+
+/* ---------- 報頭 ---------- */
+
+.masthead {
+  padding: 88px 0 40px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 56px;
+}
+
+.eyebrow {
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 22px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 26px;
+  height: 2px;
+  background: var(--accent);
+  flex: none;
+}
+
+h1 {
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: clamp(38px, 6.2vw, 66px);
+  line-height: 1.04;
+  letter-spacing: -.028em;
+  margin: 0 0 26px;
+  text-wrap: balance;
+  max-width: 17ch;
+}
+
+.standfirst {
+  font-size: 21px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 60ch;
+  margin: 0 0 34px;
+}
+
+.standfirst em {
+  font-style: italic;
+  color: var(--ink);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surface);
+  max-width: 760px;
+}
+
+.fact {
+  flex: 1 1 150px;
+  padding: 15px 18px;
+  border-right: 1px solid var(--line-soft);
+}
+
+.fact:last-child { border-right: 0; }
+
+.fact dt {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 0 0 6px;
+}
+
+.fact dd {
+  margin: 0;
+  font-family: var(--f-display);
+  font-weight: 600;
+  font-size: 15.5px;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 側欄目錄 ---------- */
+
+.rail { display: none; }
+
+.rail-inner {
+  position: sticky;
+  top: 34px;
+  padding-top: 4px;
+}
+
+.rail-title {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 0 0 16px;
+}
+
+.rail ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  counter-reset: r;
+}
+
+.rail a {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 8px;
+  padding: 5px 8px 5px 0;
+  font-family: var(--f-display);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink-2);
+  text-decoration: none;
+  border-radius: 3px;
+  counter-increment: r;
+}
+
+.rail a::before {
+  content: counter(r, decimal-leading-zero);
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  padding-top: 1px;
+}
+
+.rail a:hover { color: var(--accent); }
+.rail a:hover::before { color: var(--accent); }
+.rail a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- 章節 ---------- */
+
+section { margin-bottom: 76px; scroll-margin-top: 24px; }
+
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sec-num {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  flex: none;
+  padding-top: 4px;
+}
+
+h2 {
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: clamp(25px, 3.4vw, 33px);
+  line-height: 1.16;
+  letter-spacing: -.022em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h3 {
+  font-family: var(--f-display);
+  font-weight: 600;
+  font-size: 19px;
+  letter-spacing: -.012em;
+  margin: 40px 0 10px;
+  text-wrap: balance;
+}
+
+p { margin: 0 0 17px; }
+
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+
+strong { font-weight: 500; color: var(--ink); }
+
+.lede {
+  font-size: 19px;
+  color: var(--ink-2);
+  margin-bottom: 26px;
+}
+
+code {
+  font-family: var(--f-mono);
+  font-size: .845em;
+  background: var(--raised);
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  padding: 1px 5px;
+  color: var(--ink);
+}
+
+ul, ol { margin: 0 0 17px; padding-left: 1.3em; }
+li { margin-bottom: 8px; }
+li::marker { color: var(--ink-3); }
+
+/* ---------- 追問塊 ---------- */
+
+.probe {
+  margin: 30px 0;
+  padding: 20px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 3px 3px 0;
+}
+
+.probe-q {
+  font-family: var(--f-display);
+  font-weight: 600;
+  font-size: 16.5px;
+  line-height: 1.42;
+  margin: 0 0 12px;
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.probe-q::before {
+  content: "追問";
+  font-family: var(--f-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .1em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 2px;
+  padding: 3px 6px;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
+.probe p:last-child { margin-bottom: 0; }
+.probe p { font-size: 16.5px; color: var(--ink-2); }
+
+/* ---------- 表格 ---------- */
+
+.tbl-wrap {
+  overflow-x: auto;
+  margin: 26px 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--f-display);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 11px;
+  font-family: var(--f-mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  background: var(--raised);
+}
+
+td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+  color: var(--ink-2);
+}
+
+td:first-child { color: var(--ink); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+
+td code, th code { font-size: .88em; }
+
+/* ---------- 程式碼 ---------- */
+
+pre {
+  margin: 24px 0;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow-x: auto;
+  font-family: var(--f-mono);
+  font-size: 13px;
+  line-height: 1.62;
+  color: var(--ink-2);
+}
+
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+
+pre .c { color: var(--ink-3); font-style: italic; }
+pre .k { color: var(--accent); }
+pre .hl { color: var(--ink); font-weight: 500; }
+
+/* ---------- 圖 ---------- */
+
+figure {
+  margin: 32px 0;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+figure svg { display: block; width: 100%; height: auto; }
+
+figcaption {
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-3);
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (min-width: 1040px) {
+  .breakout { width: calc(100% + 150px); max-width: none; }
+}
+
+/* ---------- 決策卡 ---------- */
+
+.cards {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0;
+  grid-template-columns: repeat(auto-fit, minmax(232px, 1fr));
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 17px 18px;
+}
+
+.card h4 {
+  font-family: var(--f-display);
+  font-size: 14.5px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  letter-spacing: -.008em;
+}
+
+.card p {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+.verdict {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  display: block;
+  margin-bottom: 9px;
+}
+
+.verdict.no { color: var(--urgent); }
+.verdict.yes { color: var(--accent); }
+
+/* ---------- 鍵盤鍵 ---------- */
+
+kbd {
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 2px 6px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* ---------- 狀態徽章 ---------- */
+
+.chip {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  white-space: nowrap;
+  display: inline-block;
+  border: 1px solid currentColor;
+}
+
+.chip.backlog { color: var(--s-backlog); }
+.chip.unstarted { color: var(--s-unstarted); }
+.chip.started { color: var(--s-started); }
+.chip.completed { color: var(--s-completed); }
+.chip.canceled { color: var(--s-canceled); }
+
+/* ---------- 收尾 ---------- */
+
+.footer {
+  border-top: 1px solid var(--line);
+  padding-top: 26px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--ink-3);
+}
+
+.footer a { color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">系統設計問答 · Trackline v1</p>
+    <h1>如何打造一個團隊版 Linear</h1>
+    <p class="standfirst">十人團隊、自架單機、資料落在自己的硬碟上。這題的難點<em>不是規模</em>——是感知延遲，和一組不能被繞過的不變式。</p>
+    <dl class="facts">
+      <div class="fact"><dt>使用者</dt><dd>≤ 10 人</dd></div>
+      <div class="fact"><dt>寫入量級</dt><dd>~300 次／日</dd></div>
+      <div class="fact"><dt>資料量級</dt><dd>10⁴ issue／年</dd></div>
+      <div class="fact"><dt>目標互動延遲</dt><dd>&lt; 16 ms</dd></div>
+      <div class="fact"><dt>部署</dt><dd>2 容器</dd></div>
+    </dl>
+  </header>
+
+  <nav class="rail" aria-label="章節目錄">
+    <div class="rail-inner">
+      <p class="rail-title">設計順序</p>
+      <ol>
+        <li><a href="#s1">釐清題目</a></li>
+        <li><a href="#s2">規模估算與它的反直覺</a></li>
+        <li><a href="#s3">資料模型</a></li>
+        <li><a href="#s4">狀態機與不變式</a></li>
+        <li><a href="#s5">API 契約</a></li>
+        <li><a href="#s6">即時更新與樂觀更新</a></li>
+        <li><a href="#s7">排序與分頁</a></li>
+        <li><a href="#s8">部署與運維</a></li>
+        <li><a href="#s9">取捨與斷點</a></li>
+      </ol>
+    </div>
+  </nav>
+
+  <main class="col">
+
+    <section id="s1">
+      <div class="sec-head"><span class="sec-num">01</span><h2>釐清題目</h2></div>
+      <p class="lede">系統設計問答的第一個動作永遠不是畫框圖，是問清楚要解什麼。同一句「做一個 Linear」，答案可以差三個數量級。</p>
+
+      <p>Trackline 這題被四個問題定死了範圍。每一個的答案都不是技術偏好，而是限制條件。</p>
+
+      <h3>誰在用，多少人</h3>
+      <p>十人以內、單一團隊、內部使用。這一句就砍掉了多租戶、分片、讀寫分離、快取層、跨區複寫——那些是「設計一個 Linear」的標準答案，但在這裡全部是為想像中的未來付出的複雜度。</p>
+
+      <h3>為什麼不直接用 Linear</h3>
+      <p>兩個理由：資料要落在自己的機器上，流程要能客製。這決定了自架是硬需求，也決定了認證必須有真實身分（要能「指派給人」），但不需要 SSO。</p>
+
+      <h3>「本地」到底本地到什麼程度</h3>
+      <p>三種架構的成本天差地遠：自架 server（一台機器、瀏覽器連）、local-first（每人一份本機資料庫，背後 CRDT 同步）、純單機。選了第一種。Linear 的瞬間回應感來自前端樂觀更新與本地快取，<strong>不必付同步引擎的複雜度代價</strong>。</p>
+
+      <h3>要抄的是哪一半</h3>
+      <p>Linear 的價值分兩塊：工作流資料模型（狀態機、關聯、層級），以及產品體感（鍵盤優先、⌘K、瞬間切換）。v1 兩塊都要，但各取核心子集。Cycle、Project、Roadmap、Triage 全部推遲。</p>
+
+      <div class="probe">
+        <p class="probe-q">為什麼不直接自架一個現成的開源方案？</p>
+        <p>這問題被正面評估過。Plane 社群版是唯一同時滿足全部硬條件的：官方 docker compose、內建 Google OAuth、命令面板、活躍維護、2 核 4 GB 就能跑，而 AGPL 對不散布的內部使用沒有義務。從零打造真正要重寫的也不是 issue CRUD，是即時協作、附件、通知、搜尋、權限、OAuth、Webhook 這一整排。</p>
+        <p>選擇從零，是把「打造一個屬於團隊的工具」本身當成目的而非手段。這是一個被記錄下來的取捨，不是一個沒被想過的預設。</p>
+      </div>
+    </section>
+
+    <section id="s2">
+      <div class="sec-head"><span class="sec-num">02</span><h2>規模估算與它的反直覺</h2></div>
+      <p class="lede">照慣例先算一輪。算完會發現，這題的所有數字都小到不構成問題——而那正是最重要的發現。</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>量級</th><th>估算</th><th>推導</th></tr></thead>
+          <tbody>
+            <tr><td>寫入 QPS</td><td>≈ 0.01</td><td>10 人 × 30 次操作／日 ÷ 8 小時工時</td></tr>
+            <tr><td>尖峰寫入</td><td>&lt; 5 QPS</td><td>站會時全員同時 triage</td></tr>
+            <tr><td>Issue 總量</td><td>~10<sup>4</sup>／年</td><td>10 人 × 4 張／日 × 250 日</td></tr>
+            <tr><td>資料庫大小</td><td>&lt; 500 MB／年</td><td>含 history 與 span，未計附件（v1 不做）</td></tr>
+            <tr><td>並發連線</td><td>≤ 20</td><td>每人 1–2 個分頁</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>單一 Postgres 執行個體能承受這個量級的<strong>四到五個數量級以上</strong>。沒有任何理由引入快取、佇列、讀取副本或搜尋引擎。全文檢索也不需要——<code>ILIKE</code> 掃一萬列在幾毫秒內結束。</p>
+
+      <p>所以真正的設計壓力在哪？在兩個跟規模無關的地方。</p>
+
+      <div class="cards">
+        <div class="card">
+          <span class="verdict">壓力一</span>
+          <h4>感知延遲</h4>
+          <p>使用者按 <kbd>s</kbd> 改狀態，期待畫面立刻變。內網往返約 5–20 ms，仍然看得出來。這是前端架構問題，不是資料庫問題。</p>
+        </div>
+        <div class="card">
+          <span class="verdict">壓力二</span>
+          <h4>不變式的完整性</h4>
+          <p>狀態、時間戳、歷史區間三者必須恆定一致。一次寫錯，資料就永久帶著矛盾，而報表會靜靜地說謊。</p>
+        </div>
+      </div>
+
+      <p>一份誠實的設計，應該把力氣花在這兩處，而不是在一個永遠不會到來的 QPS 上做架構表演。</p>
+    </section>
+
+    <section id="s3">
+      <div class="sec-head"><span class="sec-num">03</span><h2>資料模型</h2></div>
+      <p class="lede">先把 Linear 真正怎麼建模查清楚，再決定抄多少。查完推翻了三個原本的假設。</p>
+
+      <h3>狀態不是列舉，是資料列</h3>
+      <p>直覺會把狀態寫成 <code>enum('backlog','todo','in_progress','done','canceled')</code>。Linear 不是——它是「使用者自訂的狀態資料表」加上「固定的 type 列舉」<strong>兩層</strong>。每一列狀態帶一個 type，所有副作用掛在 type 上，不掛在具體狀態上。</p>
+
+      <p>Trackline 照抄這個結構，但 v1 不開自訂 UI，種子資料就那五列。理由是層級問題：列舉寫死是<strong>資料庫層</strong>的決定，之後要加一個 In Review 得跑 migration；兩層結構的成本只是多一張表，卻讓那次擴充降級成插入一列資料。</p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>State type</th><th>種子狀態</th><th>副作用</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip backlog">backlog</span></td><td>Backlog</td><td>—</td></tr>
+            <tr><td><span class="chip unstarted">unstarted</span></td><td>Todo</td><td>—</td></tr>
+            <tr><td><span class="chip started">started</span></td><td>In Progress</td><td>寫入 <code>started_at</code></td></tr>
+            <tr><td><span class="chip completed">completed</span></td><td>Done</td><td>寫入 <code>completed_at</code></td></tr>
+            <tr><td><span class="chip canceled">canceled</span></td><td>Canceled</td><td>寫入 <code>canceled_at</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>關聯與層級是兩套機制</h3>
+      <p>另一個反直覺處：Linear 的父子關係<strong>不走</strong> relation 表。父子是 <code>parent_id</code> 單親鄰接串列加一個排序欄位；relation 則是獨立的有向邊表。兩者互不干涉。</p>
+
+      <p>而 relation 只有四種：<code>blocks</code>、<code>duplicate</code>、<code>related</code>、<code>similar</code>。注意「blocked by」<strong>不是儲存型別</strong>，是 <code>blocks</code> 的反向查詢。v1 只做前者與 <code>related</code>。</p>
+
+      <h3>編號：sequence，不是 MAX+1</h3>
+      <p>Issue 的 <code>identifier</code>（<code>CMG-42</code>）是衍生值：設定檔前綴加上流水號。流水號用 Postgres sequence——<code>MAX(number)+1</code> 在並發下會撞號，即使十個人也一樣，這是正確性問題不是機率問題。</p>
+
+      <p>不建 team 表。多團隊已明確不做，而一張永遠只有一列的表是為想像中的未來付出的複雜度。</p>
+
+      <div class="probe">
+        <p class="probe-q">標籤要不要做 Linear 的 group 互斥？</p>
+        <p>不做。Linear 支援一層 label group、同 group 內互斥，但那個互斥性<strong>只在伺服器端驗證、型別裡看不出來</strong>——是個藏 bug 的地方。十人團隊用命名慣例（<code>type/bug</code>、<code>area/api</code>）就能達到同樣效果，而且零實作成本。</p>
+      </div>
+
+      <h3>其餘欄位級決定</h3>
+      <ul>
+        <li><strong>優先級五級</strong>，<code>0</code> 是 No priority，但<strong>排序時排最後</strong>：<code>CASE WHEN priority = 0 THEN 5 ELSE priority END</code>。沒設優先級不等於最不重要，但也不該插隊。</li>
+        <li><strong>Assignee 單人</strong>。多人指派的真實效果是沒有人負責。</li>
+        <li><strong>只做軟刪除</strong>（<code>archived_at</code>）。十人團隊的資料量在可見的未來都不構成負擔，而「誰把票刪了」是內部工具最常見的求救。</li>
+      </ul>
+    </section>
+
+    <section id="s4">
+      <div class="sec-head"><span class="sec-num">04</span><h2>狀態機與不變式</h2></div>
+      <p class="lede">這是整個設計裡唯一夠格寫進 ADR 的決策，也是最容易做錯的地方。</p>
+
+      <h3>不做 transition 白名單</h3>
+      <p>直覺會想定義合法轉移表：Todo 只能到 In Progress，不能直接到 Done。Linear 不擋，Trackline 也不擋。理由是誤擋合理情境的代價，遠高於擋住不合理情境的收益——「這張票其實早就做完了」是每天都在發生的事。</p>
+
+      <h3>時間戳是衍生欄位，不是可寫欄位</h3>
+      <p><code>started_at</code>、<code>completed_at</code>、<code>canceled_at</code> 都<strong>不接受 API 寫入</strong>。它們由狀態 type 的轉移在服務層自動落。這讓「時間戳與狀態不一致」這整個 bug 類別<strong>在結構上不可能發生</strong>——因為沒有任何寫入路徑能單獨改它們。</p>
+
+      <p>跳過的類別不補時間戳。一張從 Todo 直接拖到 Done 的票，會有 <code>completed_at</code> 而 <code>started_at</code> 是 <code>null</code>。這不是資料缺陷，這是事實的忠實記錄。</p>
+
+      <h3>歷史存 span，不只存事件流</h3>
+      <p>要回答「這張票在 In Progress 待了多久」，事件流的答案是每次都 fold 一遍。Span 的答案是兩個時間戳相減。清單視圖要顯示「停滯 5 天」時，這是熱路徑。</p>
+
+      <figure class="breakout">
+        <svg viewBox="0 0 760 208" role="img" aria-label="一張 issue 的狀態區間時間軸，顯示三段 span 與各自落下的衍生時間戳">
+          <defs>
+            <marker id="ar" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 z" fill="var(--ink-3)"/>
+            </marker>
+          </defs>
+
+          <!-- 軸 -->
+          <line x1="30" y1="150" x2="734" y2="150" stroke="var(--line)" stroke-width="1"/>
+          <line x1="30" y1="150" x2="726" y2="150" stroke="var(--ink-3)" stroke-width="1" marker-end="url(#ar)" opacity="0"/>
+
+          <!-- span 1 backlog -->
+          <rect x="30" y="60" width="176" height="30" rx="2" fill="var(--s-backlog)" opacity=".16"/>
+          <rect x="30" y="60" width="176" height="30" rx="2" fill="none" stroke="var(--s-backlog)" stroke-width="1"/>
+          <text x="42" y="80" font-family="JetBrains Mono, monospace" font-size="11.5" fill="var(--s-backlog)">Backlog · backlog</text>
+
+          <!-- span 2 started -->
+          <rect x="212" y="60" width="286" height="30" rx="2" fill="var(--s-started)" opacity=".16"/>
+          <rect x="212" y="60" width="286" height="30" rx="2" fill="none" stroke="var(--s-started)" stroke-width="1"/>
+          <text x="224" y="80" font-family="JetBrains Mono, monospace" font-size="11.5" fill="var(--s-started)">In Progress · started</text>
+
+          <!-- span 3 completed -->
+          <rect x="504" y="60" width="230" height="30" rx="2" fill="var(--s-completed)" opacity=".16"/>
+          <rect x="504" y="60" width="230" height="30" rx="2" fill="none" stroke="var(--s-completed)" stroke-width="1"/>
+          <text x="516" y="80" font-family="JetBrains Mono, monospace" font-size="11.5" fill="var(--s-completed)">Done · completed</text>
+
+          <!-- 轉移刻度 -->
+          <line x1="30" y1="96" x2="30" y2="150" stroke="var(--line)" stroke-width="1"/>
+          <line x1="209" y1="96" x2="209" y2="150" stroke="var(--s-started)" stroke-width="1"/>
+          <line x1="501" y1="96" x2="501" y2="150" stroke="var(--s-completed)" stroke-width="1"/>
+          <line x1="734" y1="96" x2="734" y2="150" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 3"/>
+
+          <circle cx="209" cy="150" r="3.5" fill="var(--s-started)"/>
+          <circle cx="501" cy="150" r="3.5" fill="var(--s-completed)"/>
+
+          <text x="30" y="40" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)" letter-spacing="1">ISSUE_STATE_SPANS</text>
+
+          <text x="199" y="170" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--ink-3)">created_at</text>
+          <text x="209" y="170" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--s-started)">started_at ↓</text>
+          <text x="501" y="170" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--s-completed)">completed_at ↓</text>
+          <text x="734" y="170" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--ink-3)">ended_at IS NULL</text>
+
+          <text x="355" y="192" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="var(--ink-3)">停留時長 = ended_at − started_at（一次減法，不必 fold 事件流）</text>
+        </svg>
+        <figcaption>每張未封存 issue 恆有且僅有一條 ended_at IS NULL 的 span，由 partial unique index 強制。若這張票當初是從 Todo 直接跳到 Done，中間那段 started span 不存在，started_at 就保持 null。</figcaption>
+      </figure>
+
+      <h3>四條服務層不變式</h3>
+      <pre><code><span class="c">-- 一次狀態轉移必須在同一交易內完成四件事</span>
+<span class="k">BEGIN</span>;
+  <span class="hl">1.</span> UPDATE issue_state_spans SET ended_at = now()
+       WHERE issue_id = $1 AND ended_at IS NULL;
+  <span class="hl">2.</span> INSERT INTO issue_state_spans (issue_id, state_id, started_at)
+       VALUES ($1, $2, now());
+  <span class="hl">3.</span> UPDATE issues SET state_id = $2,
+       started_at = COALESCE(started_at, <span class="c">/* 若新 type 為 started */</span> now()), ...
+       WHERE id = $1 AND updated_at = $3;   <span class="c">-- 樂觀鎖</span>
+  <span class="hl">4.</span> INSERT INTO issue_history (issue_id, actor_id, event, from_value, to_value)
+       VALUES ($1, $4, 'state_changed', ...);
+<span class="k">COMMIT</span>;</code></pre>
+
+      <p>第三步的 <code>COALESCE</code> 是重點：<strong>只在首次進入該 type 時寫入</strong>，二度回到 In Progress 不覆寫原本的 <code>started_at</code>。</p>
+
+      <div class="probe">
+        <p class="probe-q">既然有事件流了，span 不是重複儲存嗎？</p>
+        <p>是，span 是事件流的物化視圖。這是刻意用寫入複雜度換讀取簡單度的交易——而讀寫比在這個系統裡大約是 50:1。事件流仍然完整保留在 <code>issue_history</code>，稽核能力不受損；span 只是把最常被問的那個問題預先算好。</p>
+        <p>代價寫在 ADR 的可證偽條件裡：一旦出現繞過服務層的直接寫入路徑，或 partial unique index 被移除，這個不變式就失效了。</p>
+      </div>
+    </section>
+
+    <section id="s5">
+      <div class="sec-head"><span class="sec-num">05</span><h2>API 契約</h2></div>
+      <p class="lede">選型的判準不是型別安全的甜度，而是這份契約要給誰看。</p>
+
+      <h3>為什麼是 REST + OpenAPI，不是 tRPC</h3>
+      <p>tRPC 與 Hono RPC 的端到端型別推導很好用，但它們把契約<strong>藏在 TypeScript 型別裡</strong>。這個專案的契約要被人審、被 diff、被寫進規格書交給實作者切票——一份可讀的 OpenAPI 才做得到這件事。用 <code>@hono/zod-openapi</code>，同一份 Zod schema 兼任執行期驗證與文件來源，不寫兩份。</p>
+
+      <h3>統一信封</h3>
+      <pre><code><span class="k">type</span> Ok&lt;T&gt; = { ok: <span class="hl">true</span>;  data: T; meta?: { nextCursor: string | null } }
+<span class="k">type</span> Err   = { ok: <span class="hl">false</span>; error: { code: ErrorCode; message: string } }
+
+<span class="k">type</span> ErrorCode =
+  | <span class="hl">'STALE_WRITE'</span>        <span class="c">// 樂觀鎖衝突 — 前端唯一需要特別處理的錯誤</span>
+  | 'ISSUE_NOT_FOUND'
+  | 'VALIDATION_FAILED'
+  | 'UNAUTHORIZED' | 'FORBIDDEN' | 'INTERNAL'</code></pre>
+
+      <p><code>code</code> 給機器判別，<code>message</code> 給人看且不含內部細節——stack trace 與 SQL 只進 log。分頁資訊放 <code>meta</code>，不混進 <code>data</code>。</p>
+
+      <h3>只包有不變式的部分</h3>
+      <p>「所有資料存取都藏在 repository 介面後面」是常見的標準答案，但在這裡它是為對稱性付錢。實際的分層是：</p>
+
+      <div class="cards">
+        <div class="card">
+          <span class="verdict yes">包起來</span>
+          <h4>帶不變式的寫入</h4>
+          <p><code>IssueService.transitionState()</code> 封裝上一節那四條規則。呼叫端不得直接對 <code>state_id</code>、span 或衍生時間戳下手。</p>
+        </div>
+        <div class="card">
+          <span class="verdict no">不包</span>
+          <h4>單純讀取查詢</h4>
+          <p>直接用 Drizzle。多包一層只是搬運，而且會擋住 Drizzle 的型別推導——為抽象付錢卻沒買到東西。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="s6">
+      <div class="sec-head"><span class="sec-num">06</span><h2>即時更新與樂觀更新</h2></div>
+      <p class="lede">這裡是第一個真正的設計壓力點。目標是讓十毫秒的往返在感官上等於零。</p>
+
+      <h3>三種即時方案，選中間那個</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>方案</th><th>裁決</th><th>理由</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Polling / focus refetch</td>
+              <td style="color:var(--urgent)">否決</td>
+              <td>「兩人同時 triage 同一批票」在十人團隊是日常而非邊緣情境，看到過期清單會直接造成重複工作</td>
+            </tr>
+            <tr>
+              <td>SSE 單向推播</td>
+              <td style="color:var(--accent)">採用</td>
+              <td>自架單機下幾乎零成本，不限制部署形態，一條 <code>GET /api/events</code> 就夠</td>
+            </tr>
+            <tr>
+              <td>WebSocket 雙向</td>
+              <td style="color:var(--urgent)">否決</td>
+              <td>雙向長連線的價值在協作游標與共同編輯——那是 Notion 的問題，不是 Linear 的問題</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>關鍵細節：SSE 事件<strong>只標示哪些實體變髒，不夾帶 payload</strong>。client 收到後由資料層決定重抓哪些 query。這避免了「推播內容與權限視角不一致」的整類問題，也讓事件本身小到可以忽略。</p>
+
+      <figure class="breakout">
+        <svg viewBox="0 0 760 214" role="img" aria-label="架構圖：瀏覽器透過 REST 寫入與 SSE 接收失效事件，後端 Hono 連接 Postgres">
+          <defs>
+            <marker id="ar2" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 z" fill="var(--ink-3)"/>
+            </marker>
+            <marker id="ar3" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+              <path d="M0,0 L7,3.5 L0,7 z" fill="var(--accent)"/>
+            </marker>
+          </defs>
+          <!-- browser -->
+          <rect x="18" y="30" width="196" height="152" rx="3" fill="var(--raised)" stroke="var(--line)"/>
+          <text x="34" y="52" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)" letter-spacing="1">BROWSER</text>
+          <rect x="34" y="64" width="164" height="34" rx="2" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="46" y="85" font-family="Archivo, sans-serif" font-size="12.5" fill="var(--ink)">React · 樂觀更新</text>
+          <rect x="34" y="106" width="164" height="34" rx="2" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="46" y="127" font-family="Archivo, sans-serif" font-size="12.5" fill="var(--ink)">TanStack Query cache</text>
+          <rect x="34" y="148" width="164" height="22" rx="2" fill="none" stroke="var(--line-soft)"/>
+          <text x="46" y="163" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)">EventSource</text>
+
+          <!-- api -->
+          <rect x="292" y="30" width="182" height="152" rx="3" fill="var(--raised)" stroke="var(--line)"/>
+          <text x="308" y="52" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)" letter-spacing="1">API 容器</text>
+          <rect x="308" y="64" width="150" height="34" rx="2" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="320" y="85" font-family="Archivo, sans-serif" font-size="12.5" fill="var(--ink)">Hono · Zod</text>
+          <rect x="308" y="106" width="150" height="34" rx="2" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="320" y="127" font-family="Archivo, sans-serif" font-size="12.5" fill="var(--accent)">IssueService</text>
+          <rect x="308" y="148" width="150" height="22" rx="2" fill="none" stroke="var(--line-soft)"/>
+          <text x="320" y="163" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)">靜態檔</text>
+
+          <!-- pg -->
+          <rect x="552" y="30" width="190" height="152" rx="3" fill="var(--raised)" stroke="var(--line)"/>
+          <text x="568" y="52" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)" letter-spacing="1">POSTGRES 容器</text>
+          <rect x="568" y="64" width="158" height="76" rx="2" fill="var(--surface)" stroke="var(--line)"/>
+          <text x="580" y="87" font-family="Archivo, sans-serif" font-size="12.5" fill="var(--ink)">issues · spans</text>
+          <text x="580" y="107" font-family="Archivo, sans-serif" font-size="12.5" fill="var(--ink)">history · relations</text>
+          <text x="580" y="127" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)">單一執行個體</text>
+          <rect x="568" y="148" width="158" height="22" rx="2" fill="none" stroke="var(--line-soft)"/>
+          <text x="580" y="163" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)">pg_dump → host</text>
+
+          <!-- arrows -->
+          <path d="M214 84 L292 84" stroke="var(--ink-3)" stroke-width="1" fill="none" marker-end="url(#ar2)"/>
+          <text x="253" y="76" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="var(--ink-3)">PATCH</text>
+
+          <path d="M292 159 L214 159" stroke="var(--accent)" stroke-width="1" fill="none" marker-end="url(#ar3)"/>
+          <text x="253" y="151" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="var(--accent)">SSE 失效事件</text>
+
+          <path d="M474 105 L552 105" stroke="var(--ink-3)" stroke-width="1" fill="none" marker-end="url(#ar2)"/>
+          <text x="513" y="97" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="var(--ink-3)">SQL</text>
+
+          <text x="380" y="205" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" fill="var(--ink-3)">docker compose · 兩個服務 · 2 核 4 GB</text>
+        </svg>
+        <figcaption>SSE 事件只帶「哪些實體變髒」，不帶內容；重抓的決定權留在 client 的資料層。API 容器同時服務前端靜態檔——十人內網工具多開一個 nginx 只是多一個要維護的東西。</figcaption>
+      </figure>
+
+      <h3>衝突處理：不是 last-write-wins</h3>
+      <p>兩人同時改同一張票的同一個欄位，靜默覆蓋是最糟的結果——被覆蓋的人不知道自己的變更消失了。所有寫入帶 <code>updated_at</code>，與資料庫現值不符就回 <code>STALE_WRITE</code>，UI 回滾那一列並提示重載。</p>
+
+      <p>這是全系統唯一需要前端特別處理的錯誤碼，也是為什麼它值得在信封裡佔一個位置。</p>
+
+      <h3>樂觀更新的視覺回饋</h3>
+      <p>原型驗證出來的規格：<strong>變淡代表已變更未確認，邊框閃一下代表已確認</strong>。真實延遲只有幾毫秒，所以確認狀態轉瞬即逝——那是正常的，機制存在是為了讓失敗看得見，不是讓成功看得見。</p>
+    </section>
+
+    <section id="s7">
+      <div class="sec-head"><span class="sec-num">07</span><h2>排序與分頁</h2></div>
+      <p class="lede">兩個小地方，但都是選錯了會在半年後才發作的那種。</p>
+
+      <h3>Cursor，不是 offset</h3>
+      <p>清單預設按 <code>sort_order</code> 排。用 <code>OFFSET</code> 分頁的問題不是效能（一萬列談不上效能），是<strong>正確性</strong>：翻頁期間有人插入一張票，第二頁就會重複或漏掉一列。複合游標（<code>sort_order</code> + <code>id</code>）沒有這個問題。</p>
+
+      <h3>看板打五次，不做 groupBy</h3>
+      <p>看板視圖要「每個狀態欄各取前 N 筆」。誘惑是加一個 <code>?groupBy=state</code> 讓一次請求解決，但那會讓回應型別分岔成兩種形狀——把複雜度買進契約裡，而契約是這個系統最貴的東西。十人的資料量下，五次平行請求毫無問題。</p>
+
+      <div class="probe">
+        <p class="probe-q">拖曳重排怎麼避免整批重寫 sort_order？</p>
+        <p><code>sort_order</code> 是 <code>double precision</code>，不是整數。在兩列之間插入就取中點，只需要更新被移動的那一列。精度大約可以連續對分五十次才用盡，而用盡時的補救是離線重新均分一次——十人團隊在那之前多半已經換了排序方式。</p>
+      </div>
+
+      <h3>搜尋先用 ILIKE</h3>
+      <p>v1 的 <code>q</code> 參數走 <code>ILIKE</code>，不碰 tsvector 或 pgvector。一萬列的順序掃描在幾毫秒內結束，而中文分詞會立刻把問題從「加一個索引」變成「選一套分詞器並維護它」。升級門檻明確留在未解問題清單裡。</p>
+    </section>
+
+    <section id="s8">
+      <div class="sec-head"><span class="sec-num">08</span><h2>部署與運維</h2></div>
+      <p class="lede">自架的真正成本不在架起來，在三個月後它悄悄壞掉的那天。</p>
+
+      <h3>兩個容器</h3>
+      <p><code>api</code>（Hono，兼服務前端靜態檔）與 <code>postgres</code>（資料卷掛 host）。不加 nginx、不加 Redis、不加佇列。每一個服務都是一個要更新、要監控、要在半夜壞掉的東西。</p>
+
+      <h3>備份跑在 compose 外面</h3>
+      <p>這是唯一一個刻意<strong>不</strong>放進 compose 的元件。備份用 host crontab 跑 <code>pg_dump</code>，因為備份必須在 app 掛掉的時候照跑——把它綁進同一個 compose 反而降低可靠度。dump 落 host 磁碟，保留三十天。</p>
+
+      <h3>認證的硬性要求</h3>
+      <p>Google OAuth，不自管密碼。但有一條必須寫死的規則：<strong>登入限制在特定 Google Workspace 網域，網域從環境變數讀取，缺少時啟動即失敗</strong>。少了這條，任何一個 Google 帳號都能走進你的內網工具——而這種錯誤不會有任何徵兆。</p>
+
+      <div class="probe">
+        <p class="probe-q">單點故障怎麼辦？沒有高可用嗎？</p>
+        <p>沒有，而且是刻意的。十人團隊的 issue tracker 停機一小時的代價，遠低於維護一套高可用架構的長期成本。真正該投資的是<strong>還原</strong>而不是備援——備份能不能還原、還原要多久，比多一個節點重要得多。這件事目前仍在未解問題清單上，是這份設計裡最誠實的一個缺口。</p>
+      </div>
+    </section>
+
+    <section id="s9">
+      <div class="sec-head"><span class="sec-num">09</span><h2>取捨與斷點</h2></div>
+      <p class="lede">一份設計的成熟度，看它能不能說出自己會在哪裡先斷掉。</p>
+
+      <h3>主要取捨總表</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>決策</th><th>換到什麼</th><th>付出什麼</th></tr></thead>
+          <tbody>
+            <tr><td>狀態兩層結構</td><td>加狀態不必 migration</td><td>多一張表、多一次 join</td></tr>
+            <tr><td>時間戳為衍生欄位</td><td>整類不一致 bug 消失</td><td>寫入路徑變重，須同交易動三張表</td></tr>
+            <tr><td>Span + 事件流並存</td><td>停留時長是一次減法</td><td>重複儲存，寫入複雜度上升</td></tr>
+            <tr><td>SSE 而非 WebSocket</td><td>零成本的即時性</td><td>沒有協作游標、共同編輯</td></tr>
+            <tr><td>樂觀鎖而非 LWW</td><td>變更不會靜默消失</td><td>使用者偶爾要處理衝突提示</td></tr>
+            <tr><td>REST 而非 tRPC</td><td>契約可讀、可審、可交付</td><td>放棄端到端型別推導</td></tr>
+            <tr><td>不擋循環依賴</td><td>寫入路徑保持簡單</td><td>UI 需自行偵測並警告</td></tr>
+            <tr><td>單機、無高可用</td><td>兩個容器就跑得起來</td><td>單點故障</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>如果團隊變成一百人，先斷在哪</h3>
+      <p>不是資料庫。依序會是：</p>
+      <ol>
+        <li><strong>SSE 的廣播扇出</strong>。目前每個事件推給所有連線，一百人時噪音會蓋過訊號——需要按訂閱範圍過濾，或引入 pub/sub 讓多個 api 程序能共享事件。</li>
+        <li><strong>「登入即全開」的權限模型</strong>。十人靠信任，一百人靠制度。這會逼出角色與可見範圍，而那會滲透進每一個查詢。</li>
+        <li><strong>單一團隊的假設</strong>。<code>team</code> 那張刻意沒建的表會回來，連帶 <code>identifier</code> 的編號規則要重新設計——這是最貴的一次改動，因為 identifier 已經散落在所有人的對話與 commit message 裡。</li>
+        <li><strong><code>ILIKE</code> 搜尋</strong>。十萬列以上開始有感，屆時才是引入 tsvector 與分詞器的時機。</li>
+      </ol>
+
+      <p>值得注意的是，這四個斷點沒有一個是靠「先做好架構」能預先避免的——它們都是規模帶來的<strong>需求變化</strong>，不是規模帶來的效能問題。這正是為什麼 v1 應該把複雜度留在原地。</p>
+
+      <div class="probe">
+        <p class="probe-q">那有沒有什麼是現在不做、以後就來不及的？</p>
+        <p>有三個，而且都已經做了：<strong>狀態的兩層結構</strong>（列舉寫死之後要 migration）、<strong>時間戳的衍生性</strong>（一旦開放寫入就再也收不回來）、<strong>編號用 sequence</strong>（撞號是不可逆的資料污染）。</p>
+        <p>其餘的——通知、權限、全文檢索、多團隊——全部可以等到真的需要時再加。分辨這兩類，就是這份設計最主要的工作。</p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>本頁的每一項決策都來自 Trackline 的規格書與其十張決策票，理由與被否決的選項一併保留在票內。<br>
+      規格：<code>.scratch/linear-local/spec.md</code> · ADR：<code>docs/adr/0001-state-timestamps-are-derived.md</code> · 原始碼：<a href="https://github.com/CarlLee1983/trackline">github.com/CarlLee1983/trackline</a></p>
+      <p>色票取自 Trackline 原型自身的設計系統。</p>
+    </footer>
+
+  </main>
+</div>
+</body>
+</html>
